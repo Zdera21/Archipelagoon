@@ -8,7 +8,6 @@ import archipelagoon.ap.mapping.locations.GoodsLocations;
 import archipelagoon.config.ArchipelagoConfigEntry;
 import archipelagoon.config.GoldMultiplierConfigEntry;
 import archipelagoon.config.ItemIndexConfigEntry;
-import archipelagoon.config.LocationStateRegistry;
 import archipelagoon.config.XpMultiplierConfigEntry;
 import archipelagoon.data.APInventoryEntry;
 import archipelagoon.data.APShopExtension;
@@ -24,6 +23,13 @@ import archipelagoon.randomizer.ShopManager;
 import archipelagoon.randomizer.StoryFlagManager;
 import legend.core.AddRegistryEvent;
 import legend.core.GameEngine;
+import legend.core.tags.BoolTag;
+import legend.core.tags.IntTag;
+import legend.core.tags.ListTag;
+import legend.core.tags.LongTag;
+import legend.core.tags.MapTag;
+import legend.core.tags.StringTag;
+import legend.core.tags.Tag;
 import legend.core.lang.I18nText;
 import legend.game.Scus94491BpeSegment_800b;
 import legend.game.characters.LevelUpSource;
@@ -71,6 +77,8 @@ import legend.game.saves.ConfigPreset;
 import legend.game.saves.ConfigPresetEntry;
 import legend.game.saves.ConfigRegistryEvent;
 import legend.game.saves.ConfigStorageLocation;
+import legend.game.saves.ReadSaveDataEvent;
+import legend.game.saves.WriteSaveDataEvent;
 import legend.game.saves.StringConfigEntry;
 import legend.game.scripting.ScriptLifecycleEvent;
 import legend.lodmod.LodBattleActions;
@@ -123,7 +131,6 @@ public class Archipelagoon {
   public static final RegistryDelegate<XpMultiplierConfigEntry> XP_MULTIPLIER_CONFIG = CONFIG_REGISTRAR.register("xp_multiplier", XpMultiplierConfigEntry::new);
   public static final RegistryDelegate<GoldMultiplierConfigEntry> GOLD_MULTIPLIER_CONFIG = CONFIG_REGISTRAR.register("gold_multiplier", GoldMultiplierConfigEntry::new);
   public static final RegistryDelegate<ItemIndexConfigEntry> LAST_ITEM_INDEX = CONFIG_REGISTRAR.register("last_item_index", () -> new ItemIndexConfigEntry(0));
-  public static final RegistryDelegate<LocationStateRegistry> LOCATION_STATE_REGISTRY = CONFIG_REGISTRAR.register("location_states", LocationStateRegistry::new);
   private static final Registrar<Item, ItemRegistryEvent> ITEM_REGISTRAR = new Registrar<>(GameEngine.REGISTRIES.items, MOD_ID);
   private static final Logger LOGGER = LogManager.getFormatterLogger(Archipelagoon.class);
   private LloydInterface lloydInterface = new LloydNotLoaded();
@@ -216,6 +223,58 @@ public class Archipelagoon {
   }
 
   @EventListener
+  public void writeSaveDataListener(final WriteSaveDataEvent event) {
+    final APContext ctx = APContext.getContext();
+    final MapTag mapTag = new MapTag();
+    final ListTag locationStatesTag = new ListTag();
+
+    ctx.getLocationStates().forEach(ls -> {
+      final MapTag lsTag = new MapTag();
+      lsTag.set("itemID", new LongTag(ls.getItemID()));
+      lsTag.set("locationID", new LongTag(ls.getLocationID()));
+      lsTag.set("playerID", new IntTag(ls.getPlayerID()));
+      lsTag.set("flags", new IntTag(ls.getFlags()));
+      lsTag.set("applied", new BoolTag(ls.isApplied()));
+      lsTag.set("playerName", new StringTag(ls.getPlayerName()));
+      lsTag.set("itemName", new StringTag(ls.getItemName()));
+      locationStatesTag.add(lsTag);
+    });
+
+    mapTag.set("location_states", locationStatesTag);
+    event.add(new RegistryId(MOD_ID, "save_data"), mapTag);
+  }
+
+  @EventListener
+  public void readSaveDataListener(final ReadSaveDataEvent event) {
+    final Tag tag = event.get(new RegistryId(MOD_ID, "save_data"));
+    if(tag == null) {
+      return;
+    }
+
+    final MapTag saveData = tag.asMap();
+
+    final List<LocationState> locationStateList = new ArrayList<>();
+    final ListTag locationStatesTag = saveData.get("location_states").asList();
+    locationStatesTag.forEach(locationStateTag -> {
+      final MapTag lsTag = locationStateTag.asMap();
+      final LocationState locationState = new LocationState(
+        lsTag.get("locationID").asLong().get(),
+        lsTag.get("itemID").asLong().get(),
+        lsTag.get("playerID").asInt().get(),
+        lsTag.get("flags").asInt().get(),
+        lsTag.get("applied").asBool().get(),
+        lsTag.get("playerName").asString().get(),
+        lsTag.get("itemName").asString().get()
+      );
+      locationStateList.add(locationState);
+    });
+
+    final APContext ctx = APContext.getContext();
+    ctx.setLocationStates(locationStateList);
+    ctx.setLocationsInitialized();
+  }
+
+  @EventListener
   public void additionUnlock(final AdditionUnlockEvent event) {
     final APContext ctx = APContext.getContext();
 
@@ -225,8 +284,7 @@ public class Archipelagoon {
 
     final long apId = Additions.getAPLocationId(event.addition.getRegistryId());
 
-    final List<LocationState> locationStates = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get());
-    final LocationState locationState = locationStates.stream().filter(ls -> ls.getLocationID() == apId).findFirst().orElse(null);
+    final LocationState locationState = ctx.getLocationStates().stream().filter(ls -> ls.getLocationID() == apId).findFirst().orElse(null);
 
     event.cancel();
 
@@ -266,8 +324,7 @@ public class Archipelagoon {
     }
 
     final APContext ctx = APContext.getContext();
-    final List<LocationState> locationStates = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get());
-    final LocationState locationState = locationStates.stream().filter(ls -> ls.getLocationID() == entry.locationId).findFirst().orElse(null);
+    final LocationState locationState = ctx.getLocationStates().stream().filter(ls -> ls.getLocationID() == entry.locationId).findFirst().orElse(null);
     if(locationState == null) {
       return;
     }

@@ -6,7 +6,6 @@ import archipelagoon.ap.mapping.locations.Shops;
 import archipelagoon.data.APInventoryEntry;
 import archipelagoon.data.APShopEntry;
 import archipelagoon.data.SlotData;
-import legend.core.GameEngine;
 import legend.game.inventory.InventoryEntry;
 import legend.game.inventory.ItemStack;
 import legend.game.inventory.screens.ShopScreen;
@@ -16,7 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import static archipelagoon.Archipelagoon.LOCATION_STATE_REGISTRY;
 import static legend.lodmod.LodItems.ANGELS_PRAYER;
 import static legend.lodmod.LodItems.BODY_PURIFIER;
 import static legend.lodmod.LodItems.HEALING_POTION;
@@ -76,7 +74,7 @@ public final class ShopManager {
 
     final int numberOfSlots = slotData.getShopSlots(shop.getRegistryId());
     final List<Long> shopSlots = Shops.getShopLocationIds(shop.getRegistryId()).stream().limit(numberOfSlots).toList();
-    final List<LocationState> slots = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get()).stream()
+    final List<LocationState> slots = ctx.getLocationStates().stream()
       .filter(ls -> shopSlots.contains(ls.getLocationID())).toList();
 
     final List<ShopScreen.ShopEntry<?>> entries = new ArrayList<>();

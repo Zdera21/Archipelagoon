@@ -33,7 +33,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import static archipelagoon.Archipelagoon.ADDRESS_CONFIG;
-import static archipelagoon.Archipelagoon.LOCATION_STATE_REGISTRY;
 import static archipelagoon.Archipelagoon.PASSWORD_CONFIG;
 import static archipelagoon.Archipelagoon.SLOT_NAME_CONFIG;
 import static archipelagoon.data.tables.ProgressiveDartSpirit.DART_PROGRESSIVE_SPIRIT_ITEM_ID;
@@ -48,6 +47,7 @@ public class APContext {
   private final DeathlinkManager deathlinkManager = DeathlinkManager.getInstance();
   private final CharacterManager characterManager = CharacterManager.getInstance();
   private final ChestManager chestManager = ChestManager.getInstance();
+  private List<LocationState> locationStates = List.of();
   private SlotData slotData;
 
   public APContext() {
@@ -113,7 +113,7 @@ public class APContext {
       return;
     }
 
-    final LocationState item = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get()).stream()
+    final LocationState item = this.getLocationStates().stream()
       .filter(ls -> locationId.equals(ls.getLocationID())).findFirst().orElse(null);
 
     if(item != null && !isChest) {
@@ -128,7 +128,7 @@ public class APContext {
     }
 
     ids.forEach(id -> {
-      final LocationState item = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get()).stream()
+      final LocationState item = this.getLocationStates().stream()
         .filter(ls -> id.equals(ls.getLocationID())).findFirst().orElse(null);
 
       if(item != null) {
@@ -139,6 +139,9 @@ public class APContext {
   }
 
   public void retrieveLocations() {
+    if(this.areLocationsInitialized()) {
+      return;
+    }
     final ArrayList<Long> locationIDs = new ArrayList<>(Locations.getStaticSet());
     final var result = this.client.scoutLocations(locationIDs, CreateAsHint.NO);
   }
@@ -162,8 +165,7 @@ public class APContext {
 
   public void checkEncounter(final RegistryId encounterRegistryId) {
     final Long apId = Enemies.getAPLocationIdFromRegistryId(encounterRegistryId);
-    final List<LocationState> locationStates = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get());
-    final LocationState locationState = locationStates.stream()
+    final LocationState locationState = this.getLocationStates().stream()
       .filter(ls -> ls.getLocationID() == apId)
       .findFirst()
       .orElse(null);
@@ -193,16 +195,12 @@ public class APContext {
   }
 
   public void applyLocationState(final Long locationId) {
-    final List<LocationState> locationStates = new ArrayList<>(GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get()));
-
-    for(final LocationState ls : locationStates) {
+    for(final LocationState ls : this.getLocationStates()) {
       if(ls.getLocationID() == locationId) {
         ls.setApplied(true);
         break;
       }
     }
-
-    GameEngine.CONFIG.setConfig(LOCATION_STATE_REGISTRY.get(), locationStates);
   }
 
   public void initAdditions(final GameState52c gameState) {
@@ -284,7 +282,7 @@ public class APContext {
       return;
     }
 
-    final LocationState item = GameEngine.CONFIG.getConfig(LOCATION_STATE_REGISTRY.get()).stream()
+    final LocationState item = this.getLocationStates().stream()
       .filter(ls -> locationId.equals(ls.getLocationID())).findFirst().orElse(null);
 
     if(item == null) {
@@ -302,5 +300,21 @@ public class APContext {
 
   public void storeObjectIndex(final int scriptIndex) {
     this.chestManager.updateObjectIndex(scriptIndex);
+  }
+
+  public List<LocationState> getLocationStates() {
+    return this.locationStates;
+  }
+
+  public void setLocationStates(final List<LocationState> locationList) {
+    this.locationStates = locationList;
+  }
+
+  public void setLocationsInitialized() {
+    this.client.setLocationsInitialized();
+  }
+
+  public boolean areLocationsInitialized() {
+    return this.client.areLocationsInitialized();
   }
 }

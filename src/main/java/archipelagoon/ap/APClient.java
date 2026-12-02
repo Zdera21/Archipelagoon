@@ -10,11 +10,21 @@ import java.net.URISyntaxException;
 
 public class APClient extends Client {
 
+  private boolean locationsInitialized = false;
+
   public APClient() {
     super();
     final String gameName = "The Legend of Dragoon";
     this.setGame(gameName);
     this.registerDefaultListeners();
+  }
+
+  public void setLocationsInitialized() {
+    this.locationsInitialized = true;
+  }
+
+  public boolean areLocationsInitialized() {
+    return this.locationsInitialized;
   }
 
   @Override
